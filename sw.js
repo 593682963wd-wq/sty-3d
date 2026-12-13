@@ -1,5 +1,5 @@
-const CACHE_STATIC = 'sty-v2-static-76bf818752';
-const CACHE_DATA = 'sty-v2-data-76bf818752';
+const CACHE_STATIC = 'sty-v2-static-38410cb51e';
+const CACHE_DATA = 'sty-v2-data-38410cb51e';
 const STATIC_ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 const DATA_NAMES = ['geo.bin', 'tex0.bin', 'tex1.bin', 'tex2.bin'];
 

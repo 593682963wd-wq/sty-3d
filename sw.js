@@ -1,10 +1,11 @@
-const CACHE_STATIC = 'sty-static-43bf7064ba';
-const CACHE_SCENE = 'sty-scene-43bf7064ba';
-const STATIC_ASSETS = ['./', './index.html', './manifest.json', './gunzip.min.js', './icon-192.png', './icon-512.png'];
+const CACHE_STATIC = 'sty-v2-static-76bf818752';
+const CACHE_DATA = 'sty-v2-data-76bf818752';
+const STATIC_ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const DATA_NAMES = ['geo.bin', 'tex0.bin', 'tex1.bin', 'tex2.bin'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_STATIC).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
+    caches.open(CACHE_STATIC).then((c) => c.addAll(STATIC_ASSETS)).catch(() => {})
   );
   self.skipWaiting();
 });
@@ -14,7 +15,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== CACHE_STATIC && k !== CACHE_SCENE)
+          .filter((k) => k !== CACHE_STATIC && k !== CACHE_DATA)
           .map((k) => caches.delete(k))
       )
     )
@@ -28,14 +29,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (url.pathname.endsWith('/scene.bin')) {
+  const matchedData = DATA_NAMES.find((n) => url.pathname.endsWith('/' + n));
+  if (matchedData) {
     event.respondWith(
-      caches.open(CACHE_SCENE).then(async (cache) => {
-        const cached = await cache.match('./scene.bin');
+      caches.open(CACHE_DATA).then(async (cache) => {
+        const cached = await cache.match('./' + matchedData);
         if (cached) return cached;
         const resp = await fetch(req);
         if (resp && resp.ok) {
-          cache.put('./scene.bin', resp.clone()).catch(() => {});
+          cache.put('./' + matchedData, resp.clone()).catch(() => {});
         }
         return resp;
       })

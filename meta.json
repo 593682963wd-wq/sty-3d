@@ -1,4 +1,10 @@
 {
-  "version": "43bf7064ba",
-  "bytes": 12362416
+  "version": "76bf818752",
+  "total_bytes": 6101447,
+  "chunks": {
+    "geo.bin": 3253846,
+    "tex0.bin": 949003,
+    "tex1.bin": 948965,
+    "tex2.bin": 949633
+  }
 }

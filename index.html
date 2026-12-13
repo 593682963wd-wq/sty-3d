@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="上桃源">
+<meta name="theme-color" content="#26231f">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>上桃源 · 回家</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #26231f;
+    --card: rgba(34, 31, 27, 0.92);
+    --paper: #fff9ee;
+    --gold: #f2d29a;
+    --muted: rgba(255, 250, 242, 0.72);
+    --accent: #c56a44;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--paper);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    background: #b6ada2;
+  }
+  #shell {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: radial-gradient(circle at 50% 35%, #37312a 0%, #1e1c18 100%);
+    transition: opacity .35s ease;
+    z-index: 10;
+  }
+  #shell.done {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .card {
+    width: min(360px, 100%);
+    padding: 26px 24px 22px;
+    border-radius: 22px;
+    background: var(--card);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+    text-align: center;
+  }
+  h1 {
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+  }
+  #msg {
+    margin: 0;
+    color: var(--gold);
+    font-size: 14px;
+    min-height: 22px;
+  }
+  #sub {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+    min-height: 20px;
+  }
+  .bar-wrap {
+    margin: 16px 0 4px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--gold));
+    transition: width .12s linear;
+  }
+  #retry {
+    margin-top: 16px;
+    padding: 10px 22px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--paper);
+    color: #241f19;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<iframe id="stage" title="上桃源三维漫游" allow="fullscreen" hidden></iframe>
+<main id="shell" role="status" aria-live="polite">
+  <section class="card">
+    <h1>上桃源 · 回家</h1>
+    <p id="msg">正在准备场景…</p>
+    <div id="barBox" class="bar-wrap" hidden><div id="bar" class="bar-fill"></div></div>
+    <p id="sub" hidden></p>
+    <button id="retry" type="button" hidden>重新加载</button>
+  </section>
+</main>
+<script src="./gunzip.min.js"></script>
+<script>
+(() => {
+  const TOTAL_BYTES = 12362416;
+  const TOTAL_MB = "11.8";
+  const STORAGE_KEY = "sty_k";
+  const shell = document.getElementById("shell");
+  const stage = document.getElementById("stage");
+  const msgEl = document.getElementById("msg");
+  const subEl = document.getElementById("sub");
+  const barBox = document.getElementById("barBox");
+  const barEl = document.getElementById("bar");
+  const retryBtn = document.getElementById("retry");
+
+  function decodeKey(str) {
+    let b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    const bin = atob(b64);
+    if (bin.length !== 32) throw new Error("KEY_LEN");
+    const out = new Uint8Array(32);
+    for (let i = 0; i < 32; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function resolveKey() {
+    const rawHash = (location.hash || "").replace(/^#/, "").trim();
+    if (rawHash) {
+      try {
+        return { str: rawHash, bytes: decodeKey(rawHash) };
+      } catch (_) {
+        return null;
+      }
+    }
+    try {
+      const saved = (localStorage.getItem(STORAGE_KEY) || "").trim();
+      if (saved) return { str: saved, bytes: decodeKey(saved) };
+    } catch (_) {}
+    return null;
+  }
+
+  function setStatus(title, sub, pct, showRetry) {
+    msgEl.textContent = title;
+    if (sub) {
+      subEl.textContent = sub;
+      subEl.hidden = false;
+    } else {
+      subEl.hidden = true;
+    }
+    if (typeof pct === "number") {
+      barBox.hidden = false;
+      barEl.style.width = Math.max(0, Math.min(100, pct)).toFixed(1) + "%";
+    } else {
+      barBox.hidden = true;
+    }
+    retryBtn.hidden = !showRetry;
+  }
+
+  async function fetchSceneBytes() {
+    const resp = await fetch("./scene.bin?v=43bf7064ba");
+    if (!resp.ok) throw new Error("HTTP_" + resp.status);
+    const total = Number(resp.headers.get("Content-Length")) || TOTAL_BYTES;
+    if (!resp.body || !resp.body.getReader) {
+      setStatus("正在加载院门前的场景…", "共 " + TOTAL_MB + " MB", 45, false);
+      return new Uint8Array(await resp.arrayBuffer());
+    }
+    const reader = resp.body.getReader();
+    const chunks = [];
+    let received = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.byteLength;
+      const pct = Math.min(99, (received / total) * 100);
+      const mb = (received / 1048576).toFixed(1);
+      setStatus("正在打开院门前的场景… " + Math.round(pct) + "%", mb + " / " + TOTAL_MB + " MB", pct, false);
+    }
+    const full = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) {
+      full.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return full;
+  }
+
+  async function gunzipBytes(gzBytes) {
+    if (typeof DecompressionStream !== "undefined") {
+      const stream = new Blob([gzBytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    if (window.FFlateGunzip && typeof window.FFlateGunzip.gunzipSync === "function") {
+      return window.FFlateGunzip.gunzipSync(gzBytes);
+    }
+    throw new Error("NO_GUNZIP");
+  }
+
+  async function boot() {
+    const keyInfo = resolveKey();
+    if (!keyInfo) {
+      setStatus("请通过专属分享链接打开", "未检测到访问密钥，无法加载场景。", null, false);
+      return;
+    }
+    if (!window.crypto || !window.crypto.subtle) {
+      setStatus("当前浏览器不支持加密解码", "请复制到 Safari 或手机浏览器打开。", null, false);
+      return;
+    }
+
+    try {
+      setStatus("正在打开院门前的场景…", "首次加载约 " + TOTAL_MB + " MB，之后可离线秒开", 2, false);
+      const encrypted = await fetchSceneBytes();
+      if (encrypted.byteLength < 28) throw new Error("DATA_CORRUPT");
+
+      setStatus("正在核验并展开场景…", "即将进入院门", 100, false);
+      const iv = encrypted.slice(0, 12);
+      const cipher = encrypted.slice(12);
+      const cryptoKey = await crypto.subtle.importKey(
+        "raw",
+        keyInfo.bytes,
+        "AES-GCM",
+        false,
+        ["decrypt"]
+      );
+      let plainGz;
+      try {
+        plainGz = new Uint8Array(
+          await crypto.subtle.decrypt({ name: "AES-GCM", iv }, cryptoKey, cipher)
+        );
+      } catch (_) {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (__) {}
+        throw new Error("BAD_KEY");
+      }
+
+      try { localStorage.setItem(STORAGE_KEY, keyInfo.str); } catch (_) {}
+      const htmlBytes = await gunzipBytes(plainGz);
+      const blob = new Blob([htmlBytes], { type: "text/html;charset=utf-8" });
+      const blobUrl = URL.createObjectURL(blob);
+
+      stage.hidden = false;
+      stage.addEventListener("load", () => {
+        shell.classList.add("done");
+        setTimeout(() => { shell.hidden = true; }, 380);
+      }, { once: true });
+      stage.src = blobUrl;
+    } catch (err) {
+      const code = String(err && err.message ? err.message : err);
+      if (code === "BAD_KEY") {
+        setStatus("链接密钥无效", "请重新点开家人发来的完整专属链接。", null, false);
+      } else if (code === "NO_GUNZIP") {
+        setStatus("当前浏览器版本过旧", "请改用新版 Safari 或 Chrome 打开。", null, false);
+      } else {
+        setStatus("场景加载失败", "网络可能不稳定，请点下方重新加载。", null, true);
+      }
+    }
+  }
+
+  retryBtn.addEventListener("click", () => boot());
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
